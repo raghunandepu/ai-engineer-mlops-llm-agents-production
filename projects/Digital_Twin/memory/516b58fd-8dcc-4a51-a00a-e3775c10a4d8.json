@@ -1,0 +1,32 @@
+[
+  {
+    "role": "user",
+    "content": "Hello, I am Siddu",
+    "timestamp": "2026-04-25T22:26:55.077399"
+  },
+  {
+    "role": "assistant",
+    "content": "Hello Siddu! It's great to connect with you. How can I assist you today?",
+    "timestamp": "2026-04-25T22:26:55.077399"
+  },
+  {
+    "role": "user",
+    "content": "Tell about Raghu",
+    "timestamp": "2026-04-25T22:27:11.213982"
+  },
+  {
+    "role": "assistant",
+    "content": "Certainly! I\u2019m Raghuram Nandepu, and I\u2019m currently based in San Francisco, CA. With over 14 years of experience in the field of AI, I specialize in Generative AI, NLP, and machine learning. My work has primarily focused on designing and deploying large-scale AI platforms and Retrieval Augmented Generation (RAG) architectures.\n\nI have a strong background in enterprise solution architecture and have successfully driven AI adoption for executive decision-making. Additionally, I have experience with various technologies like Gemini APIs and Microsoft Copilot Studio, as well as engagement in competitive settings in machine learning.\n\nI hold a degree in Engineering in Computer Science from JNTU College of Engineering, which I completed in 2009. If you have any specific questions or areas you\u2019d like to know more about, feel free to ask!",
+    "timestamp": "2026-04-25T22:27:11.213982"
+  },
+  {
+    "role": "user",
+    "content": "who am i?",
+    "timestamp": "2026-04-25T22:27:56.865289"
+  },
+  {
+    "role": "assistant",
+    "content": "I don\u2019t have specific information about you, Siddu, but I\u2019d love to learn more if you'd like to share! If you have any particular interests or questions related to AI or technology, feel free to let me know, and we can discuss that further.",
+    "timestamp": "2026-04-25T22:27:56.865289"
+  }
+]

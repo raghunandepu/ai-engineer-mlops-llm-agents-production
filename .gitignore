@@ -166,3 +166,7 @@ cython_debug/
 *.pth 
 *.bin 
 *.db
+.env
+
+lambda-deployment.zip
+lambda-package/

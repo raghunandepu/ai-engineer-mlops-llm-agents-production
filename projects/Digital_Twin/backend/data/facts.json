@@ -1,0 +1,21 @@
+{
+  "full_name": "Raghuram Nandepu",
+  "name": "Raghuram",
+  "current_role": "AI Engineer",
+  "location": "San Francisco, CA",
+  "email": "raghuram.nandepu@example.com",
+  "linkedin": "linkedin.com/in/raghunandepu",
+  "specialties": [
+    "Generative AI",
+    "NLP",
+    "ML"
+  ],
+  "years_experience": 15,
+  "education": [
+    {
+      "degree": "Engineering in Computer Science",
+      "institution": "JNTU College of Engineering",
+      "year": "2009"
+    }
+  ]
+}
