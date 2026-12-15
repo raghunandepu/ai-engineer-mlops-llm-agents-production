@@ -170,3 +170,6 @@ cython_debug/
 
 lambda-deployment.zip
 lambda-package/
+# Digital Twin - local-only files (not needed on GitHub)
+projects/Digital_Twin/memory/
+projects/Digital_Twin/backend/data/Raghuram Nandepu _ LinkedIn.pdf
