@@ -8,12 +8,10 @@ from typing import Optional, List, Dict
 import json
 import uuid
 from datetime import datetime
-import boto3
-from botocore.exceptions import ClientError
-from context import prompt
+from pathlib import Path
 
 # Load environment variables
-load_dotenv()
+load_dotenv(override=True)
 
 app = FastAPI()
 
@@ -22,22 +20,43 @@ origins = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_credentials=True,
+    allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Initialize OpenAI client
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client = OpenAI()
 
-# Memory storage configuration
-USE_S3 = os.getenv("USE_S3", "false").lower() == "true"
-S3_BUCKET = os.getenv("S3_BUCKET", "")
-MEMORY_DIR = os.getenv("MEMORY_DIR", "../memory")
+# Memory directory
+MEMORY_DIR = Path("../memory")
+MEMORY_DIR.mkdir(exist_ok=True)
 
-# Initialize S3 client if needed
-if USE_S3:
-    s3_client = boto3.client("s3")
+
+# Load personality details
+def load_personality():
+    with open("me.txt", "r", encoding="utf-8") as f:
+        return f.read().strip()
+
+
+PERSONALITY = load_personality()
+
+
+# Memory functions
+def load_conversation(session_id: str) -> List[Dict]:
+    """Load conversation history from file"""
+    file_path = MEMORY_DIR / f"{session_id}.json"
+    if file_path.exists():
+        with open(file_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return []
+
+
+def save_conversation(session_id: str, messages: List[Dict]):
+    """Save conversation history to file"""
+    file_path = MEMORY_DIR / f"{session_id}.json"
+    with open(file_path, "w", encoding="utf-8") as f:
+        json.dump(messages, f, indent=2, ensure_ascii=False)
 
 
 # Request/Response models
@@ -51,65 +70,14 @@ class ChatResponse(BaseModel):
     session_id: str
 
 
-class Message(BaseModel):
-    role: str
-    content: str
-    timestamp: str
-
-
-# Memory management functions
-def get_memory_path(session_id: str) -> str:
-    return f"{session_id}.json"
-
-
-def load_conversation(session_id: str) -> List[Dict]:
-    """Load conversation history from storage"""
-    if USE_S3:
-        try:
-            response = s3_client.get_object(Bucket=S3_BUCKET, Key=get_memory_path(session_id))
-            return json.loads(response["Body"].read().decode("utf-8"))
-        except ClientError as e:
-            if e.response["Error"]["Code"] == "NoSuchKey":
-                return []
-            raise
-    else:
-        # Local file storage
-        file_path = os.path.join(MEMORY_DIR, get_memory_path(session_id))
-        if os.path.exists(file_path):
-            with open(file_path, "r") as f:
-                return json.load(f)
-        return []
-
-
-def save_conversation(session_id: str, messages: List[Dict]):
-    """Save conversation history to storage"""
-    if USE_S3:
-        s3_client.put_object(
-            Bucket=S3_BUCKET,
-            Key=get_memory_path(session_id),
-            Body=json.dumps(messages, indent=2),
-            ContentType="application/json",
-        )
-    else:
-        # Local file storage
-        os.makedirs(MEMORY_DIR, exist_ok=True)
-        file_path = os.path.join(MEMORY_DIR, get_memory_path(session_id))
-        with open(file_path, "w") as f:
-            json.dump(messages, f, indent=2)
-
-
 @app.get("/")
 async def root():
-    return {
-        "message": "AI Digital Twin API",
-        "memory_enabled": True,
-        "storage": "S3" if USE_S3 else "local",
-    }
+    return {"message": "AI Digital Twin API with Memory"}
 
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "use_s3": USE_S3}
+    return {"status": "healthy"}
 
 
 @app.post("/chat", response_model=ChatResponse)
@@ -121,57 +89,56 @@ async def chat(request: ChatRequest):
         # Load conversation history
         conversation = load_conversation(session_id)
 
-        # Build messages for OpenAI
-        messages = [{"role": "system", "content": prompt()}]
+        # Build messages with history
+        messages = [{"role": "system", "content": PERSONALITY}]
 
-        # Add conversation history (keep last 10 messages for context window)
-        for msg in conversation[-10:]:
-            messages.append({"role": msg["role"], "content": msg["content"]})
+        # Add conversation history
+        for msg in conversation:
+            messages.append(msg)
 
-        # Add current user message
+        # Add current message
         messages.append({"role": "user", "content": request.message})
 
         # Call OpenAI API
         response = client.chat.completions.create(
-            model="gpt-4o-mini", 
+            model="gpt-4o-mini",
             messages=messages
         )
 
         assistant_response = response.choices[0].message.content
 
         # Update conversation history
-        conversation.append(
-            {"role": "user", "content": request.message, "timestamp": datetime.now().isoformat()}
-        )
-        conversation.append(
-            {
-                "role": "assistant",
-                "content": assistant_response,
-                "timestamp": datetime.now().isoformat(),
-            }
-        )
+        conversation.append({"role": "user", "content": request.message})
+        conversation.append({"role": "assistant", "content": assistant_response})
 
-        # Save conversation
+        # Save updated conversation
         save_conversation(session_id, conversation)
 
-        return ChatResponse(response=assistant_response, session_id=session_id)
+        return ChatResponse(
+            response=assistant_response,
+            session_id=session_id
+        )
 
     except Exception as e:
-        print(f"Error in chat endpoint: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/conversation/{session_id}")
-async def get_conversation(session_id: str):
-    """Retrieve conversation history"""
-    try:
-        conversation = load_conversation(session_id)
-        return {"session_id": session_id, "messages": conversation}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+@app.get("/sessions")
+async def list_sessions():
+    """List all conversation sessions"""
+    sessions = []
+    for file_path in MEMORY_DIR.glob("*.json"):
+        session_id = file_path.stem
+        with open(file_path, "r", encoding="utf-8") as f:
+            conversation = json.load(f)
+            sessions.append({
+                "session_id": session_id,
+                "message_count": len(conversation),
+                "last_message": conversation[-1]["content"] if conversation else None
+            })
+    return {"sessions": sessions}
 
 
 if __name__ == "__main__":
     import uvicorn
-
     uvicorn.run(app, host="0.0.0.0", port=8000)
