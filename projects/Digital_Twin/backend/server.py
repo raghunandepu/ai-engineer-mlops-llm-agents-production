@@ -9,7 +9,6 @@ import json
 import uuid
 from datetime import datetime
 import boto3
-from botocore.exceptions import ClientError
 from context import prompt
 
 # Load environment variables
@@ -27,8 +26,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize OpenAI client
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+# LLM via OpenRouter (OpenAI-compatible API)
+llm_client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.getenv("OPENROUTER_API_KEY"),
+)
+LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-4o-mini")
 
 # Memory storage configuration
 USE_S3 = os.getenv("USE_S3", "false").lower() == "true"
@@ -68,8 +71,8 @@ def load_conversation(session_id: str) -> List[Dict]:
         try:
             response = s3_client.get_object(Bucket=S3_BUCKET, Key=get_memory_path(session_id))
             return json.loads(response["Body"].read().decode("utf-8"))
-        except ClientError as e:
-            if e.response["Error"]["Code"] == "NoSuchKey":
+        except Exception as e:
+            if getattr(e, "response", {}).get("Error", {}).get("Code") == "NoSuchKey":
                 return []
             raise
     else:
@@ -98,18 +101,40 @@ def save_conversation(session_id: str, messages: List[Dict]):
             json.dump(messages, f, indent=2)
 
 
+def call_llm(conversation: List[Dict], user_message: str) -> str:
+    """Call the model through OpenRouter with conversation history"""
+    messages = [{"role": "system", "content": prompt()}]
+
+    # Keep the last 10 messages for context window
+    for msg in conversation[-10:]:
+        messages.append({"role": msg["role"], "content": msg["content"]})
+
+    messages.append({"role": "user", "content": user_message})
+
+    response = llm_client.chat.completions.create(
+        model=LLM_MODEL,
+        messages=messages,
+    )
+    return response.choices[0].message.content
+
+
 @app.get("/")
 async def root():
     return {
-        "message": "AI Digital Twin API",
+        "message": "AI Digital Twin API (Powered by OpenRouter)",
         "memory_enabled": True,
         "storage": "S3" if USE_S3 else "local",
+        "ai_model": LLM_MODEL,
     }
 
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "use_s3": USE_S3}
+    return {
+        "status": "healthy",
+        "use_s3": USE_S3,
+        "llm_model": LLM_MODEL,
+    }
 
 
 @app.post("/chat", response_model=ChatResponse)
@@ -121,23 +146,8 @@ async def chat(request: ChatRequest):
         # Load conversation history
         conversation = load_conversation(session_id)
 
-        # Build messages for OpenAI
-        messages = [{"role": "system", "content": prompt()}]
-
-        # Add conversation history (keep last 10 messages for context window)
-        for msg in conversation[-10:]:
-            messages.append({"role": msg["role"], "content": msg["content"]})
-
-        # Add current user message
-        messages.append({"role": "user", "content": request.message})
-
-        # Call OpenAI API
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=messages
-        )
-
-        assistant_response = response.choices[0].message.content
+        # Call the model
+        assistant_response = call_llm(conversation, request.message)
 
         # Update conversation history
         conversation.append(
