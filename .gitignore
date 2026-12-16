@@ -173,3 +173,17 @@ lambda-package/
 # Digital Twin - local-only files (not needed on GitHub)
 projects/Digital_Twin/memory/
 projects/Digital_Twin/backend/data/Raghuram Nandepu _ LinkedIn.pdf
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+terraform.tfstate.d/
+crash.log
+*.tfvars
+!terraform.tfvars
+!prod.tfvars
+
+# Frontend production build env (contains only the public API URL)
+projects/Digital_Twin/frontend/.env.production
