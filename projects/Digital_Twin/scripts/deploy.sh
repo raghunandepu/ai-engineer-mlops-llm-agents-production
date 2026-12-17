@@ -8,7 +8,10 @@ echo "🚀 Deploying ${PROJECT_NAME} to ${ENVIRONMENT}..."
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-# Read KEY=value lines from backend/.env (not sourced, so no shell code runs)
+# Read KEY=value lines from backend/.env if it exists (not sourced, so no shell code runs).
+# CI has no .env file; there the secrets arrive as environment variables instead.
+ENV_FILE="$PROJECT_ROOT/backend/.env"
+[ -f "$ENV_FILE" ] || ENV_FILE=/dev/null
 while IFS= read -r line || [ -n "$line" ]; do
   line="${line%$'\r'}"   # Windows files end lines with CRLF; drop the carriage return
   if [[ "$line" =~ ^[[:space:]]*([^#=[:space:]]+)[[:space:]]*=[[:space:]]*(.*)$ ]]; then
@@ -17,10 +20,10 @@ while IFS= read -r line || [ -n "$line" ]; do
     value="${value%\"}"; value="${value#\"}"
     export "${BASH_REMATCH[1]}=$value"
   fi
-done < "$PROJECT_ROOT/backend/.env"
+done < "$ENV_FILE"
 
 if [ -z "$OPENROUTER_API_KEY" ]; then
-  echo "❌ OPENROUTER_API_KEY is not set in backend/.env"
+  echo "❌ OPENROUTER_API_KEY is not set (backend/.env locally, or the OPENROUTER_API_KEY secret in CI)"
   exit 1
 fi
 export TF_VAR_openrouter_api_key="$OPENROUTER_API_KEY"
@@ -32,7 +35,15 @@ echo "📦 Building Lambda package..."
 
 # 2. Terraform workspace & apply
 cd "$PROJECT_ROOT/terraform"
-terraform init -input=false
+# Use the S3 state backend created in Part 3. One fixed key; workspaces keep each environment's state apart.
+AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+AWS_REGION=${DEFAULT_AWS_REGION:-us-east-1}
+terraform init -input=false -reconfigure \
+  -backend-config="bucket=twin-terraform-state-${AWS_ACCOUNT_ID}" \
+  -backend-config="key=terraform.tfstate" \
+  -backend-config="region=${AWS_REGION}" \
+  -backend-config="dynamodb_table=twin-terraform-locks" \
+  -backend-config="encrypt=true"
 
 if ! terraform workspace list | grep -q "$ENVIRONMENT"; then
   terraform workspace new "$ENVIRONMENT"

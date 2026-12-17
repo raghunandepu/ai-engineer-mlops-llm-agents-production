@@ -1,6 +1,9 @@
 terraform {
   required_version = ">= 1.0"
 
+  # Bucket, key, region, lock table and encryption are passed by the deploy/destroy scripts
+  backend "s3" {}
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"

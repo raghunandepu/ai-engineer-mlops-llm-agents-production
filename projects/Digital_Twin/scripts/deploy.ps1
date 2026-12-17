@@ -30,7 +30,15 @@ Set-Location $ProjectRoot
 
 # 2. Terraform workspace & apply
 Set-Location (Join-Path $ProjectRoot "terraform")
-terraform init -input=false
+# Use the S3 state backend created in Part 3. One fixed key; workspaces keep each environment's state apart.
+$awsAccountId = aws sts get-caller-identity --query Account --output text
+$awsRegion = if ($env:DEFAULT_AWS_REGION) { $env:DEFAULT_AWS_REGION } else { "us-east-1" }
+terraform init -input=false -reconfigure `
+  -backend-config="bucket=twin-terraform-state-$awsAccountId" `
+  -backend-config="key=terraform.tfstate" `
+  -backend-config="region=$awsRegion" `
+  -backend-config="dynamodb_table=twin-terraform-locks" `
+  -backend-config="encrypt=true"
 
 $workspaces = terraform workspace list
 if (-not ($workspaces | Select-String $Environment)) {
