@@ -14,7 +14,7 @@ Please clone this repo:
 git clone https://github.com/ed-donner/cyber.git
 ```
 
-Then open this as a project in Cursor; then head into the week3 directory and start with guide "day1.part0" - right click and select "Open Preview".
+Then open this as a project in Cursor. The Week 3 guides are in the course repository's `Week 3 - Azure_GCP_DataEngineering_MCP` folder; start with guide "day1.part0.md" - right click and select "Open Preview".
 
 #### Keep in mind
 
