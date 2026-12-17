@@ -51,7 +51,8 @@ else
   terraform workspace select "$ENVIRONMENT"
 fi
 
-if [ "$ENVIRONMENT" = "prod" ]; then
+# prod.tfvars is optional (gitignored, absent in CI); terraform.tfvars is always loaded
+if [ "$ENVIRONMENT" = "prod" ] && [ -f "prod.tfvars" ]; then
   terraform apply -var-file=prod.tfvars -var="project_name=$PROJECT_NAME" -var="environment=$ENVIRONMENT" -auto-approve
 else
   terraform apply -var="project_name=$PROJECT_NAME" -var="environment=$ENVIRONMENT" -auto-approve

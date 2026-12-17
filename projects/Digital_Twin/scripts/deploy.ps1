@@ -47,7 +47,8 @@ if (-not ($workspaces | Select-String $Environment)) {
     terraform workspace select $Environment
 }
 
-if ($Environment -eq "prod") {
+# prod.tfvars is optional (gitignored, absent in CI); terraform.tfvars is always loaded
+if ($Environment -eq "prod" -and (Test-Path "prod.tfvars")) {
     terraform apply -var-file="prod.tfvars" -var="project_name=$ProjectName" -var="environment=$Environment" -auto-approve
 } else {
     terraform apply -var="project_name=$ProjectName" -var="environment=$Environment" -auto-approve
