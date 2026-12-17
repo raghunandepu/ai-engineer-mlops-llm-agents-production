@@ -187,3 +187,10 @@ crash.log
 
 # Frontend production build env (contains only the public API URL)
 projects/Digital_Twin/frontend/.env.production
+
+# Environment variants (keep the example file, ignore real ones)
+.env.*
+!.env.example
+
+# Local AWS CLI config
+.aws/
