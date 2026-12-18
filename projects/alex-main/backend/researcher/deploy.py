@@ -53,9 +53,10 @@ def terraform_output(terraform_dir: Path, output_name: str) -> str:
 
 
 def get_repo_root() -> Path:
-    return Path(
-        run_command(["git", "rev-parse", "--show-toplevel"], capture_output=True)
-    )
+    # This file is at <project>/backend/researcher/deploy.py. The project root
+    # (the folder holding terraform/ and backend/) is two levels up. Using git
+    # here breaks when the project is a subfolder of a larger git repo.
+    return Path(__file__).resolve().parents[2]
 
 
 def write_image_override(terraform_dir: Path, image_uri: str):
