@@ -39,9 +39,16 @@ variable "bedrock_region" {
 }
 
 variable "researcher_model" {
-  description = "Bedrock model identifier used by the researcher"
+  description = "Model identifier used by the researcher (LiteLLM format, e.g. bedrock/... or openrouter/...)"
   type        = string
   default     = "bedrock/us.amazon.nova-pro-v1:0"
+}
+
+variable "openrouter_api_key" {
+  description = "OpenRouter API key, used when researcher_model starts with openrouter/"
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 variable "mcp_logging" {

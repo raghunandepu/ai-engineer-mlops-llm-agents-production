@@ -18,14 +18,10 @@ TERRAFORM_DIR = "terraform/4_researcher"
 
 
 def get_repo_root() -> Path:
-    return Path(
-        subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    )
+    # This file is at <project>/backend/researcher/test_research.py. The project
+    # root (holding terraform/ and backend/) is two levels up. Using git here
+    # breaks when the project is a subfolder of a larger git repo.
+    return Path(__file__).resolve().parents[2]
 
 
 def get_service_url():

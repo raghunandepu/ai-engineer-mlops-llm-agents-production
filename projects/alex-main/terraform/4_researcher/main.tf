@@ -136,6 +136,7 @@ resource "aws_lambda_function" "researcher" {
       ALEX_API_KEY      = var.alex_api_key
       BEDROCK_REGION    = var.bedrock_region
       RESEARCHER_MODEL  = var.researcher_model
+      OPENROUTER_API_KEY = var.openrouter_api_key
       MCP_LOGGING       = var.mcp_logging
     }
   }
