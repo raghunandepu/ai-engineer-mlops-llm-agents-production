@@ -19,21 +19,27 @@ s3_vectors = boto3.client('s3vectors')
 
 
 def get_embedding(text):
-    """Get embedding vector from SageMaker endpoint."""
+    """Get one embedding vector for the text from the SageMaker endpoint."""
     response = sagemaker_runtime.invoke_endpoint(
         EndpointName=SAGEMAKER_ENDPOINT,
         ContentType='application/json',
         Body=json.dumps({'inputs': text})
     )
-    
+
     result = json.loads(response['Body'].read().decode())
-    # HuggingFace returns nested array [[[embedding]]], extract the actual embedding
-    if isinstance(result, list) and len(result) > 0:
-        if isinstance(result[0], list) and len(result[0]) > 0:
-            if isinstance(result[0][0], list):
-                return result[0][0]  # Extract from [[[embedding]]]
-            return result[0]  # Extract from [[embedding]]
-    return result  # Return as-is if not nested
+
+    # The endpoint returns one vector per token, nested as [[token_1, ..., token_n]].
+    # Average the token vectors (mean pooling) so the document gets one embedding.
+    if isinstance(result, list) and result and isinstance(result[0], list) and result[0] and isinstance(result[0][0], list):
+        token_vectors = result[0]
+        dims = len(token_vectors[0])
+        return [sum(v[i] for v in token_vectors) / len(token_vectors) for i in range(dims)]
+
+    # Already a single vector nested once: [[embedding]]
+    if isinstance(result, list) and result and isinstance(result[0], list):
+        return result[0]
+
+    return result  # Already flat
 
 
 def lambda_handler(event, context):
