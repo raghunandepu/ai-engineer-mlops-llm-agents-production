@@ -37,13 +37,15 @@ def get_embedding(text):
     )
     
     result = json.loads(response['Body'].read().decode())
-    # HuggingFace returns nested array [[[embedding]]], extract the actual embedding
-    if isinstance(result, list) and len(result) > 0:
-        if isinstance(result[0], list) and len(result[0]) > 0:
-            if isinstance(result[0][0], list):
-                return result[0][0]  # Extract from [[[embedding]]]
-            return result[0]  # Extract from [[embedding]]
-    return result  # Return as-is if not nested
+    # The endpoint returns one vector per token, nested as [[token_1, ..., token_n]].
+    # Average the token vectors (mean pooling) so the document gets one embedding.
+    if isinstance(result, list) and result and isinstance(result[0], list) and result[0] and isinstance(result[0][0], list):
+        token_vectors = result[0]
+        dims = len(token_vectors[0])
+        return [sum(v[i] for v in token_vectors) / len(token_vectors) for i in range(dims)]
+    if isinstance(result, list) and result and isinstance(result[0], list):
+        return result[0]  # Already a single vector nested once: [[embedding]]
+    return result  # Already flat
 
 def ingest_document(text, metadata=None):
     """Ingest a document directly to S3 Vectors."""
