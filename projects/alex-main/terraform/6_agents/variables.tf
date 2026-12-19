@@ -18,8 +18,15 @@ variable "vector_bucket" {
   type        = string
 }
 
+variable "openrouter_api_key" {
+  description = "OpenRouter API key, used when bedrock_model_id starts with openrouter/"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "bedrock_model_id" {
-  description = "Bedrock model ID to use for agents"
+  description = "Model ID for the agents: a Bedrock model ID, or openrouter/<provider>/<model> to use OpenRouter"
   type        = string
 }
 
